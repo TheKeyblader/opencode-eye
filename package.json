@@ -6,7 +6,6 @@
     "opencode",
     "opencode-plugin",
     "plugin",
-    "solid-js",
     "animation"
   ],
   "license": "MIT",
@@ -21,45 +20,29 @@
   },
   "type": "module",
   "exports": {
-    "./gui-experimental": "./dist/gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml"
   },
   "files": [
-    "dist"
+    "gui"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "vite build",
-    "dev": "vite build --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
     "test": "bun test",
-    "preview": "vite --config vite.preview.config.ts",
+    "preview": "bun preview/index.html",
     "icons": "bun scripts/icon-names.ts",
-    "prepublishOnly": "bun run typecheck && bun test && bun run build",
+    "prepublishOnly": "bun run typecheck && bun test",
     "lint": "oxlint --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
-  "peerDependencies": {
-    "@opencode/plugin": "^2.2.0",
-    "effect": "^4.0.0",
-    "solid-js": "^1.9.0"
-  },
-  "peerDependenciesMeta": {
-    "solid-js": {
-      "optional": true
-    }
-  },
   "devDependencies": {
-    "@opencode/plugin": "2.2.0",
+    "@opencode/plugin": "2.6.7",
     "@types/bun": "^1.4.4",
-    "effect": "4.0.1",
     "oxlint": "^1.90.0",
     "prettier": "^3.9.10",
-    "solid-js": "^1.9.17",
-    "typescript": "^7.0.2",
-    "vite": "^7.3.6",
-    "vite-plugin-solid": "^2.11.14"
+    "typescript": "^7.0.2"
   }
 }

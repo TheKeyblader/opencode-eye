@@ -1,30 +1,24 @@
 /**
- * What the server already knows about a session, for an eye that joins it mid-run: after the plugin loads, a window
- * opens, or a rebuild reloads the GUI. Pure: it reads plain values, so the window passes in what `Data` holds.
+ * What the server already knows about a session, for an eye that joins it mid-run: after the plugin loads or
+ * reloads, or a window opens. Pure: it reads plain values, which eyes.ts gets from the server.
  */
 
-import { contextTokens } from "./adapt"
-
-/**
- * The structural parts of the server's data the seed reads. `Data`'s values fit. A list the server has not loaded yet,
- * such as an old session's pending approvals, is undefined at runtime whatever `Data`'s types say: it counts as empty.
- */
+/** The parts of the server's answers the seed reads. A list that could not be read is undefined: it counts as empty. */
 export interface SeedSource {
   readonly status: "idle" | "running"
+  /** Oldest first. */
   readonly messages?: readonly unknown[]
   readonly permissions?: readonly { readonly id: string; readonly action: string }[]
   readonly forms?: readonly { readonly id: string; readonly title: string }[]
 }
 
-/** What an eye joining mid-run starts from: a `Snapshot` for the machine, and the latest context usage. */
+/** What an eye joining mid-run starts from: a `Snapshot` for the machine. */
 export interface Seed {
   readonly sessionID: string
   readonly running: boolean
   readonly compacting: boolean
   readonly tools: readonly { readonly id: string; readonly name: string }[]
   readonly asks: readonly { readonly id: string; readonly kind: "permission" | "question"; readonly label?: string }[]
-  /** What the latest answer put in the context, for the context usage. */
-  readonly usage?: { readonly messageID: string; readonly tokens: number }
 }
 
 // A tool part streams its input, then runs; `completed` and `error` are done.
@@ -36,14 +30,6 @@ export function seed(sessionID: string, source: SeedSource): Seed {
   const messages = source.messages ?? []
   const tools: { id: string; name: string }[] = []
   let compacting = false
-  let usage: Seed["usage"]
-
-  for (const message of messages) {
-    const item = record(message)
-    const tokens = item.type === "assistant" ? contextTokens(item.tokens) : undefined
-
-    if (tokens && typeof item.id === "string") usage = { messageID: item.id, tokens }
-  }
 
   // A part left "running" by a run that is over is stale: trust the parts only while the session runs.
   if (running) {
@@ -71,7 +57,6 @@ export function seed(sessionID: string, source: SeedSource): Seed {
       ...(source.permissions ?? []).map((item) => ({ id: item.id, kind: "permission" as const, label: item.action })),
       ...(source.forms ?? []).map((item) => ({ id: item.id, kind: "question" as const, label: item.title })),
     ],
-    usage,
   }
 }
 

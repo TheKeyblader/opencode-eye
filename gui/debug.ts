@@ -1,5 +1,3 @@
-import { createStore, produce } from "solid-js/store"
-
 /** One server event as captured by the debug log, with its payload trimmed to something pasteable. */
 export interface LoggedEvent {
   readonly seq: number
@@ -46,58 +44,58 @@ export function sessionOf(details: unknown): string | undefined {
 export type EventLog = ReturnType<typeof createEventLog>
 
 /**
- * A reactive log of the server's events, for the debug panel: the latest 1000, with payloads trimmed, and a count per
- * event name. Streaming deltas only keep their first few samples. Call it under an owner.
+ * A log of the server's events, for the debug panel: the latest 1000, with payloads trimmed, and a count per event
+ * name. Streaming deltas only keep their first few samples.
  */
 export function createEventLog() {
-  const [state, setState] = createStore({
-    seq: 0,
-    started: 0,
-    entries: [] as LoggedEvent[],
-    counts: {} as Record<string, number>,
-  })
+  let started = 0
+  let seq = 0
+  let version = 0
+  let entries: LoggedEvent[] = []
+  let counts: Record<string, number> = {}
 
   return {
     get entries(): readonly LoggedEvent[] {
-      return state.entries
+      return entries
     },
     get counts(): Readonly<Record<string, number>> {
-      return state.counts
+      return counts
+    },
+    /** Changes with every event and every `clear`. */
+    get version(): number {
+      return version
     },
     /** Records an event. Returns the entry kept, or undefined for a delta past its samples. */
     record(name: string, details: unknown): LoggedEvent | undefined {
-      const count = (state.counts[name] ?? 0) + 1
-      const keep = !isDelta(name) || count <= DELTA_SAMPLES
+      const count = (counts[name] ?? 0) + 1
       const now = Date.now()
-      const entry: LoggedEvent | undefined = keep
-        ? { seq: state.seq + 1, time: now, name, session: sessionOf(details), details: trim(details) }
-        : undefined
 
-      setState(
-        produce((draft) => {
-          draft.counts[name] = count
-          if (!draft.started) draft.started = now
-          if (!entry) return
-          draft.seq = entry.seq
-          draft.entries.push(entry)
-          if (draft.entries.length > MAX_ENTRIES) draft.entries.splice(0, draft.entries.length - MAX_ENTRIES)
-        }),
-      )
+      version++
+      counts[name] = count
+      if (!started) started = now
+      if (isDelta(name) && count > DELTA_SAMPLES) return undefined
+      const entry = { seq: ++seq, time: now, name, session: sessionOf(details), details: trim(details) }
 
+      entries.push(entry)
+      if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES)
       return entry
     },
     /** Forgets every entry and count. */
     clear() {
-      setState({ seq: 0, started: 0, entries: [], counts: {} })
+      version++
+      started = 0
+      seq = 0
+      entries = []
+      counts = {}
     },
     /** The whole log as JSON, times relative to the first event. */
     serialize(meta: Record<string, unknown>): string {
       return JSON.stringify(
         {
           ...meta,
-          counts: state.counts,
-          events: state.entries.map((entry) => ({
-            t: entry.time - state.started,
+          counts,
+          events: entries.map((entry) => ({
+            t: entry.time - started,
             name: entry.name,
             session: entry.session,
             details: entry.details,

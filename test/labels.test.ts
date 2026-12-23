@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { fr } from "../src/gui/i18n"
-import { announced, formatDuration, statusDot, viewLabel } from "../src/gui/labels"
-import { STATES, type EyeView } from "../src/gui/machine"
+import { announced, formatClock, formatDuration, statusDot, viewLabel } from "../gui/labels"
+import fr from "../gui/locales/fr.json"
+import { STATES, type EyeView } from "../gui/machine"
 
 const t = (key: string) => fr[key as keyof typeof fr] ?? key
 const view = (fields: Partial<EyeView>): EyeView => ({
@@ -47,6 +47,16 @@ describe("statusDot", () => {
     expect(statusDot("error")).toBe("err")
     expect(statusDot("read")).toBe("on")
     expect(statusDot("idle")).toBe("")
+  })
+})
+
+describe("formatClock", () => {
+  test("the time of day at an offset from UTC, across midnight", () => {
+    const at = Date.UTC(2026, 0, 1, 23, 5, 9)
+
+    expect(formatClock(at, 0)).toBe("23:05:09")
+    expect(formatClock(at, 3600)).toBe("00:05:09")
+    expect(formatClock(at, -19_800)).toBe("17:35:09")
   })
 })
 

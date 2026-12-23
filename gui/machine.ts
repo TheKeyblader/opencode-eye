@@ -1,6 +1,6 @@
 /**
  * The eye's state machine, ported from `reference/eye-state.ts` (validated in the mock-up): what the eye shows for the
- * events of one session. No Solid, no SDK: the window feeds it events (see adapt.ts) and the time.
+ * events of one session. No SDK: eyes.ts feeds it events (see adapt.ts) and the time.
  *
  * Differences from the reference:
  * - The view carries no label: labels.ts writes it in the user's language from `state`, `tool` and `mods`.
@@ -13,7 +13,7 @@
 
 export type ToolKind = "read" | "write" | "shell" | "delegate" | "web" | "plan" | "generic"
 
-/** What the eye shows: the value of `data-state`. */
+/** What the eye shows. */
 export type EyeState =
   | "idle"
   | "think"
@@ -219,7 +219,7 @@ type ErrorInfo =
 
 type Reaction = "happy" | "vexed" | "surprised"
 
-/** One session's eye: events in, what the eye shows out. Not reactive: hand its views to a signal. */
+/** One session's eye: events in, what the eye shows out. Nothing changes between two calls but the time given to `tick`. */
 export class EyeStateMachine {
   private readonly o: EyeOptions
 
@@ -491,19 +491,4 @@ export class EyeStateMachine {
         break
     }
   }
-}
-
-/** Whether two views show the same thing, so a tick that changes nothing re-renders nothing. */
-export function sameView(a: EyeView, b: EyeView): boolean {
-  return (
-    a.state === b.state &&
-    a.tool?.callId === b.tool?.callId &&
-    a.tool?.name === b.tool?.name &&
-    a.count === b.count &&
-    a.since === b.since &&
-    a.mods.impatient === b.mods.impatient &&
-    a.mods.bored === b.mods.bored &&
-    a.mods.tired === b.mods.tired &&
-    a.history[0] === b.history[0]
-  )
 }

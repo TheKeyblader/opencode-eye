@@ -1,18 +1,9 @@
+// The plugin itself, with the types of the app's script host: no DOM, no Node.
 {
+  "extends": "./node_modules/@opencode/plugin/gui-experimental/tsconfig.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
     "isolatedModules": true,
-    "resolveJsonModule": true,
-    "verbatimModuleSyntax": true,
-    "types": ["vite/client", "bun"]
+    "skipLibCheck": true
   },
-  "include": ["src", "test", "preview", "scripts", "vite.config.ts", "vite.preview.config.ts"]
+  "include": ["gui"]
 }

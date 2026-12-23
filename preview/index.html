@@ -1,17 +1,38 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Eye preview</title>
   </head>
   <body>
-    <div id="root"></div>
     <style>
       body {
         margin: 0;
+        padding: 16px;
+        font:
+          12px system-ui,
+          sans-serif;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 16px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, 196px);
+        justify-content: center;
+        gap: 4px;
+      }
+      figure {
+        margin: 0;
+        text-align: center;
       }
     </style>
-    <script type="module" src="./main.tsx"></script>
+    <nav></nav>
+    <main></main>
+    <script type="module" src="./main.ts"></script>
   </body>
 </html>

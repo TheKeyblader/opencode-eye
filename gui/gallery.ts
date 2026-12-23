@@ -1,6 +1,6 @@
 import { STATES, type EyeState, type Mods } from "./machine"
 
-/** One state of the eye, as the settings gallery and the preview page show it. */
+/** One state of the eye, as the settings gallery and the preview show it. */
 export interface GalleryItem {
   /** Its copy is `states.<key>`. */
   readonly key: string
@@ -35,3 +35,12 @@ export const GALLERY: readonly GalleryItem[] = [
 
 /** The modifiers a gallery item shows: its own only. */
 export const modsOf = (item: GalleryItem): Mods => (item.mod ? { ...NO_MODS, [item.mod]: true } : NO_MODS)
+
+/**
+ * When to freeze each state for a still picture, in ms since it started: once its props are in and tell the
+ * most, and before the first blink.
+ */
+const STILLS: Partial<Record<EyeState, number>> = { happy: 450, sleep: 3400, plan: 2300, write: 3500 }
+
+/** The time of an item's still picture, in ms since the state started. */
+export const stillOf = (item: GalleryItem): number => STILLS[item.state] ?? 1400

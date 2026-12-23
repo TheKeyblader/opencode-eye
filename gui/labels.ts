@@ -53,3 +53,12 @@ export function formatDuration(ms: number): string {
   if (minutes < 60) return `${minutes} min ${String(seconds % 60).padStart(2, "0")} s`
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`
 }
+
+/** The time of day at `ms`, as `14:05:09`, for an offset from UTC in seconds. */
+export function formatClock(ms: number, utcOffset: number): string {
+  const seconds = Math.floor(ms / 1000 + utcOffset)
+
+  return [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":")
+}

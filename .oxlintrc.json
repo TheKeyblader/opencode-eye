@@ -7,8 +7,13 @@
   },
   "rules": {
     "no-unused-vars": ["error", { "ignoreRestSiblings": true }],
-    // Solid assigns `let element!: HTMLElement` through the JSX `ref` attribute, which this rule cannot see.
-    "no-unassigned-vars": "off"
+    // The app's script host may lack toSorted, toReversed and findLast.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    // "@opencode/ui" and "@opencode/plugin" are the host's modules: the package only holds their types.
+    "import/default": "off",
+    // Helpers stay next to their only use.
+    "unicorn/consistent-function-scoping": "off"
   },
-  "ignorePatterns": ["dist", "reference"]
+  "ignorePatterns": ["reference"]
 }

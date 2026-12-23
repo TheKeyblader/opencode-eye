@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { adapt, contextTokens, sessionOf, stepUsage } from "../src/gui/adapt"
-import { EyeStateMachine } from "../src/gui/machine"
+import { adapt, contextTokens, EVENTS, sessionOf, stepUsage } from "../gui/adapt"
+import { EyeStateMachine } from "../gui/machine"
 import capture from "./fixtures/capture.json"
 
 const data = (fields: Record<string, unknown>) => ({ sessionID: "ses_a", ...fields })
@@ -60,6 +60,20 @@ describe("adapt", () => {
 
   test("ignores what the eye does not show", () => {
     expect(adapt({ type: "session.text.delta", data: data({ delta: "…" }) })).toEqual([])
+  })
+})
+
+describe("EVENTS", () => {
+  const heard = (type: string) => EVENTS.some((prefix) => type.startsWith(prefix))
+
+  test("covers every event of a real run the eye reacts to", () => {
+    for (const event of capture as { type: string; data: unknown }[])
+      if (adapt(event).length || stepUsage(event)) expect(heard(event.type) ? "" : event.type).toBe("")
+  })
+
+  test("leaves out the streaming deltas, so a token never wakes the plugin", () => {
+    for (const type of ["session.text.delta", "session.reasoning.delta", "session.tool.input.delta"])
+      expect(heard(type)).toBe(false)
   })
 })
 

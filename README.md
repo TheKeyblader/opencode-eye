@@ -17,7 +17,8 @@ It is a companion, not a loading spinner.
 
 ## Install
 
-It needs OpenCode Desktop **2.2.0** or later: the plugin uses the experimental GUI plugin API.
+It needs OpenCode Desktop **2.6.4** or later: the plugin uses the experimental API of the native app. For
+OpenCode 2.2 to 2.5, pin `@enx2/opencode-eye@0.1.2`.
 
 Add the package to the `plugins` of your OpenCode config (`~/.config/opencode/opencode.json`):
 
@@ -29,13 +30,11 @@ Add the package to the `plugins` of your OpenCode config (`~/.config/opencode/op
 
 Restart OpenCode Desktop.
 
-To run it from a clone instead, build it with [Bun](https://bun.sh) and give OpenCode the folder:
+To run it from a clone instead, give OpenCode the folder. There is nothing to build: the app runs the TypeScript in
+`gui/`.
 
 ```sh
 git clone https://github.com/TheKeyblader/opencode-eye.git
-cd opencode-eye
-bun install
-bun run build
 ```
 
 ```json
@@ -50,8 +49,9 @@ bun run build
   _Toggle the eye_).
 - Click the eye: it blinks twice and opens a card with the tool in flight, how long the current state has lasted and
   the latest transitions. Click again, press <kbd>Esc</kbd> or <kbd>×</kbd> to close it.
+- The eye follows the pointer over its panel.
 - **Settings › Eye**: size (automatic at 60 % of the panel, or 80 to 300 px), eyebrow, line width, outline and error
-  colors (the app's theme by default), reduced motion, an icon for each MCP server, and a gallery of every state.
+  colors (`#rrggbb`, the app's theme by default), reduced motion, an icon for each MCP server, and a gallery of every state.
 
 The plugin speaks English and French, following the app's language.
 
@@ -88,24 +88,31 @@ a tool back to thinking, so chained tools do not flicker.
 ## Develop
 
 ```sh
-bun run dev        # rebuild on change; reload OpenCode to pick it up
+bun install
 bun run test       # unit tests
 bun run typecheck
-bun run preview    # the eye outside OpenCode, at http://localhost:5173
+bun run lint
+bun run preview    # the eye outside OpenCode, in a browser
+bun run icons      # the app's icon names, after an update of @opencode/plugin
 ```
 
-The preview page takes query parameters: `?state=read`, `?grid` (every state), `?mode=light`, `?size=120`,
-`?theme=tokyo`, `?reduced`, `?still=1500` (a still picture, for screenshots) and `?bare` (no controls).
+The preview page takes query parameters: `?state=read` (one state), `?mode=light`, `?size=120`, `?stroke=bold`,
+`?nobrow`, `?reduced`, `?still` (still pictures, for screenshots) and `?bare` (no controls).
 
-| File                            | Role                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------ |
-| `src/gui/window.tsx`            | Setup: listens to the server, one state machine per session, the panel, settings, commands |
-| `src/gui/adapt.ts`              | Server events → the state machine's events                                                 |
-| `src/gui/machine.ts`            | The state machine: priorities, display stability, reactions, modifiers                     |
-| `src/gui/engine.ts`             | The animation engine: springs, gaze, blinks; writes CSS variables only                     |
-| `src/gui/eye.tsx`, `eye.css`    | The drawing and its states                                                                 |
-| `src/gui/panel.tsx`, `card.tsx` | The panel and the details card                                                             |
-| `src/gui/settings.tsx`          | The settings page                                                                          |
+| File                       | Role                                                                   |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `gui/plugin.toml`          | The manifest. Its version must match `package.json`'s                  |
+| `gui/init.ts`              | Setup: the panel, the settings page, the commands                      |
+| `gui/eyes.ts`              | Listens to the server; one state machine per session                   |
+| `gui/adapt.ts`             | Server events → the state machine's events                             |
+| `gui/machine.ts`           | The state machine: priorities, display stability, reactions, modifiers |
+| `gui/engine.ts`            | The animation engine: springs, gaze, blinks; gives a pose for a time   |
+| `gui/motion.ts`            | Easings, transitions and keyframes                                     |
+| `gui/draw.ts`, `shapes.ts` | The drawing and its states, as canvas operations                       |
+| `gui/stage.ts`             | The eye as a node: canvas, badge, pointer and frames                   |
+| `gui/panel.ts`, `card.ts`  | The panel and the details card                                         |
+| `gui/settings.ts`          | The settings page                                                      |
+| `gui/locales/`             | The copy, in English and French                                        |
 
 The eye was designed with Claude Design: `SPEC.md` and `reference/` hold the validated mock-up the code
 ports. The debug log (_Toggle the eye's event log_) records the server's events, to see what the eye reacts to.

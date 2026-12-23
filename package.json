@@ -1,6 +1,6 @@
 {
   "name": "@enx2/opencode-eye",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "An animated eye in OpenCode Desktop that shows what the AI is doing",
   "keywords": [
     "opencode",

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createRoot } from "solid-js"
-import { createEventLog, sessionOf, trim } from "../src/gui/debug"
+import { createEventLog, sessionOf, trim } from "../gui/debug"
 
 describe("trim", () => {
   test("cuts long strings and arrays", () => {
@@ -29,20 +28,34 @@ describe("sessionOf", () => {
 })
 
 describe("createEventLog", () => {
-  test("samples deltas but counts them all", () =>
-    createRoot((dispose) => {
-      const log = createEventLog()
+  test("samples deltas but counts them all", () => {
+    const log = createEventLog()
 
-      for (let i = 0; i < 10; i++) log.record("session.text.delta", { data: { sessionID: "s" } })
-      log.record("session.tool.called", { data: { sessionID: "s" } })
+    for (let i = 0; i < 10; i++) log.record("session.text.delta", { data: { sessionID: "s" } })
+    log.record("session.tool.called", { data: { sessionID: "s" } })
 
-      expect(log.counts["session.text.delta"]).toBe(10)
-      expect(log.entries.map((entry) => entry.name)).toEqual([
-        "session.text.delta",
-        "session.text.delta",
-        "session.text.delta",
-        "session.tool.called",
-      ])
-      dispose()
-    }))
+    expect(log.counts["session.text.delta"]).toBe(10)
+    expect(log.entries.map((entry) => entry.name)).toEqual([
+      "session.text.delta",
+      "session.text.delta",
+      "session.text.delta",
+      "session.tool.called",
+    ])
+  })
+
+  test("its version changes with every event, even one it does not keep, and when cleared", () => {
+    const log = createEventLog()
+    const versions = [log.version]
+
+    for (let i = 0; i < 5; i++) {
+      log.record("session.text.delta", {})
+      versions.push(log.version)
+    }
+    log.clear()
+    versions.push(log.version)
+
+    expect(new Set(versions).size).toBe(versions.length)
+    expect(log.entries).toEqual([])
+    expect(log.counts).toEqual({})
+  })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { seed, type SeedSource } from "../src/gui/seed"
-import { EyeStateMachine } from "../src/gui/machine"
+import { seed, type SeedSource } from "../gui/seed"
+import { EyeStateMachine } from "../gui/machine"
 
 const IDLE: SeedSource = { status: "idle", messages: [], permissions: [], forms: [] }
 
@@ -24,19 +24,7 @@ describe("seed", () => {
       compacting: false,
       tools: [],
       asks: [],
-      usage: undefined,
     })
-  })
-
-  test("reads what the latest answer put in the context", () => {
-    const tokens = { input: 100, output: 20, reasoning: 0, cache: { read: 0, write: 0 } }
-    const messages = [
-      { type: "assistant", id: "msg_1", content: [], tokens: { ...tokens, input: 50 } },
-      { type: "assistant", id: "msg_2", content: [], tokens },
-      { type: "assistant", id: "msg_3", content: [] },
-    ]
-
-    expect(seed("ses_a", { ...IDLE, messages }).usage).toEqual({ messageID: "msg_2", tokens: 120 })
   })
 
   test("lists the tools in flight of a running session", () => {

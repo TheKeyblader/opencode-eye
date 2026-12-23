@@ -4,11 +4,36 @@
  */
 import type { EyeEvent } from "./machine"
 
-/** The fields of a server event the eye reads. An `OpenCodeEvent` fits. */
+/** The fields of a server event the eye reads. The host's `ServerEvent` fits. */
 export interface ServerEvent {
   readonly type: string
   readonly data?: unknown
 }
+
+/**
+ * The types of events the eye listens to, as the host matches them: by prefix. The streaming deltas are left out, so a
+ * token never wakes the plugin.
+ */
+export const EVENTS: readonly string[] = [
+  "session.execution.",
+  "session.step.",
+  "session.reasoning.started",
+  "session.text.started",
+  "session.tool.input.started",
+  "session.tool.called",
+  "session.tool.progress",
+  "session.tool.success",
+  "session.tool.failed",
+  "session.compaction.started",
+  "session.compaction.ended",
+  "session.compaction.failed",
+  "session.deleted",
+  "permission.asked",
+  "permission.replied",
+  "form.created",
+  "form.replied",
+  "form.cancelled",
+]
 
 /** The session an event is about, or undefined for events the eye ignores. */
 export function sessionOf(event: ServerEvent): string | undefined {
@@ -113,7 +138,7 @@ export function contextTokens(usage: unknown): number | undefined {
 
 function innerTool(calls: unknown): string | undefined {
   if (!Array.isArray(calls) || calls.length === 0) return undefined
-  const running = calls.findLast((call) => record(call).status === "running") ?? calls.at(-1)
+  const running = calls.filter((call) => record(call).status === "running").pop() ?? calls[calls.length - 1]
 
   return string(record(running).tool)
 }

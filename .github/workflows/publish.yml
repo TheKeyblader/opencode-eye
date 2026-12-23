@@ -30,5 +30,5 @@ jobs:
       - name: Check the tag against the version
         run: test "${GITHUB_REF_NAME}" = "v$(node -p "require('./package.json').version")"
       - run: bun install --frozen-lockfile
-      # prepublishOnly typechecks, tests and builds first.
+      # prepublishOnly typechecks and tests first.
       - run: npm publish

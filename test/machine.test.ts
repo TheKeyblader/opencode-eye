@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { classifyTool, EyeStateMachine, sameView, SEED, type EyeEvent, type EyeView } from "../src/gui/machine"
+import { classifyTool, EyeStateMachine, SEED, type EyeEvent, type EyeView } from "../gui/machine"
 
 /** A machine and a clock: `at(ms, event)` dispatches at that time, `tick(ms)` ticks then. */
 function eye() {
@@ -288,15 +288,5 @@ describe("seed", () => {
 
     machine.dispatch({ type: "execution.succeeded" }, 1)
     expect(machine.seed(running, 2000).state).toBe("idle")
-  })
-})
-
-describe("sameView", () => {
-  test("a tick that changes nothing gives the same view", () => {
-    const { at, tick } = eye()
-    const view = at(0, tool("c1", "read"))
-
-    expect(sameView(view, tick(100))).toBe(true)
-    expect(sameView(view, tick(20_000))).toBe(false) // impatient
   })
 })

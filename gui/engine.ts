@@ -1,28 +1,54 @@
 /**
  * The eye's animation engine, ported from `reference/eye-engine.js` (validated in the mock-up; its values were tuned
- * by eye, keep them). No dependency. It only writes CSS variables and `data-line`; it never touches the DOM otherwise.
+ * by eye, keep them). Pure: a frame takes the time, what the eye shows and the pointer, and gives the pose to draw
+ * (see draw.ts).
  *
- * Differences from the reference: `step` runs one frame at a given time (for still renders and tests), the random
- * source can be injected, and `start` resumes where `stop` paused.
+ * Differences from the reference: the caller runs the frames, the random source can be injected, and the pointer is
+ * known only while it is over the canvas, so the gaze reaches its full range within it.
  */
 import type { EyeState, Mods } from "./machine"
 
 /** What the engine reads on every frame. */
 export interface EngineInput {
   readonly state: EyeState
-  readonly mods?: Partial<Mods>
-  readonly reduced?: boolean
+  readonly mods: Mods
+  readonly reduced: boolean
+  /** The pointer, in viewBox units from the eye's center, while it is over the canvas. */
+  readonly pointer?: { readonly x: number; readonly y: number }
 }
 
-/** The frame loop of one eye: see `createEyeEngine`. */
+/** The motion of one frame, in viewBox units and degrees. */
+export interface Pose {
+  /** How long the state has lasted, in ms. */
+  readonly elapsed: number
+  readonly lookX: number
+  readonly lookY: number
+  /** 0 open, 1 closed. */
+  readonly lid: number
+  readonly pupil: number
+  readonly browY: number
+  readonly browR: number
+  /** The scale of the whole eye, and its sideways shake. */
+  readonly kick: number
+  readonly shake: number
+  /** The thought bubble's side: 1 right, -1 left, in between while it flips. */
+  readonly side: number
+  /** The magnifier, and the line of the sheet it reads. */
+  readonly lens: { readonly x: number; readonly y: number; readonly line: number }
+  /** The pencil, and what is left to write of each line (1 to 0). */
+  readonly pen: { readonly x: number; readonly y: number; readonly r: number; readonly left: readonly number[] }
+  /** How much of each check is drawn (0 to 1). */
+  readonly checks: readonly number[]
+  readonly puzzle: { readonly x: number; readonly y: number }
+  readonly mini: { readonly x: number; readonly y: number; readonly lookX: number; readonly lookY: number }
+}
+
+/** One eye's motion: see `createEyeEngine`. */
 export interface Engine {
-  /** Runs the frame loop and follows the pointer, until `stop`. Pauses by itself while the document is hidden. */
-  start(): void
-  stop(): void
-  /** One frame at `now` (ms), without the loop. */
-  step(now: number): void
-  /** A double blink, for a click on the eye: open the details 380 ms later. */
-  blinkTwice(): void
+  /** The pose at `now` (ms). Call it on every frame, with a time that only grows. */
+  step(now: number, input: EngineInput): Pose
+  /** A double blink, for a click on the eye. */
+  blinkTwice(now: number): void
 }
 
 /** The error spiral's path: center (100, 100), r = 2 + 1.75θ, θ from 0 to 7π. */
@@ -42,6 +68,9 @@ const NO_TIRED: ReadonlySet<EyeState> = new Set(["attention", "surprised", "happ
 // The gaze's amplitude, in viewBox units.
 const AX = 40
 const AY = 36
+// How far the pointer pulls the gaze all the way, and the radius where the pupil widens, in viewBox units.
+const REACH = 110
+const NEAR = 72
 
 const easeInOutQuad = (u: number) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2)
 
@@ -93,9 +122,9 @@ interface Motion {
   px: number
   py: number
   pr: number
-  w: number[] | null
+  w: readonly number[]
   // checks
-  c: number[] | null
+  c: readonly number[]
   // puzzle
   zx: number
   zy: number
@@ -113,22 +142,10 @@ interface Motion {
 type SpringKey = "x" | "y" | "lid" | "by" | "br" | "k" | "bs" | "zx" | "zy" | "mix" | "miy"
 type VelocityKey = "vx" | "vy" | "vlid" | "vby" | "vbr" | "vk" | "vbs" | "vzx" | "vzy" | "vmix" | "vmiy"
 
-/**
- * The animation engine of one eye. It reads `getInput` on every frame and writes the motion as CSS variables on the
- * eye's SVG and the scene's; it never creates or removes a node. Nothing runs until `start`.
- */
-export function createEyeEngine(options: {
-  readonly eye: SVGSVGElement
-  readonly stage?: SVGSVGElement | null
-  readonly getInput: () => EngineInput
-  readonly random?: () => number
-}): Engine {
-  const { eye, stage, getInput } = options
-  const rnd = options.random ?? Math.random
-  let raf = 0
+/** The animation engine of one eye. `random` drives its blinks, glances and jumps. */
+export function createEyeEngine(random: () => number = Math.random): Engine {
+  const rnd = random
   let last = 0
-  let running = false
-  let mouse: { x: number; y: number } | null = null
 
   const e: Motion = {
     st: null,
@@ -170,8 +187,8 @@ export function createEyeEngine(options: {
     px: 64,
     py: 32,
     pr: 0,
-    w: null,
-    c: null,
+    w: [1, 1, 1, 1],
+    c: [0, 0, 0, 0],
     zx: 100,
     zy: 60,
     vzx: 0,
@@ -203,12 +220,13 @@ export function createEyeEngine(options: {
     e.line = -1
   }
 
-  function step(now: number) {
+  function step(now: number, input: EngineInput): Pose {
     const dt = Math.min(3, Math.max(0.25, (now - (last || now - 16.7)) / 16.667))
+    const { state: st, mods: M, reduced: R, pointer } = input
 
+    // The first blink comes a little after the eye does.
+    if (!last) e.blinkAt = now + 1500
     last = now
-    const { state: st, mods: M = {}, reduced: R = false } = getInput()
-
     if (st !== e.st) {
       e.st = st
       e.t0 = now
@@ -216,22 +234,18 @@ export function createEyeEngine(options: {
     }
     const T = now - e.t0
 
-    // The pointer, relative to the eye's center (the circle's center is at y 130/230 of the SVG).
     let mx = 0
     let my = 0
     let near = false
-    const has = !!mouse
+    const has = !!pointer
 
-    if (mouse) {
-      const r = eye.getBoundingClientRect()
-      const dx = mouse.x - (r.left + r.width / 2)
-      const dy = mouse.y - (r.top + r.height * (130 / 230))
-      const d = Math.hypot(dx, dy) || 1
-      const m = Math.min(1, d / (r.width * 1.1))
+    if (pointer) {
+      const d = Math.sqrt(pointer.x * pointer.x + pointer.y * pointer.y) || 1
+      const m = Math.min(1, d / REACH)
 
-      mx = (dx / d) * m
-      my = (dy / d) * m
-      near = d < r.width * (72 / 200) + 40
+      mx = (pointer.x / d) * m
+      my = (pointer.y / d) * m
+      near = d < NEAR
     }
     const jitter = (ax: number, ay: number, minT: number, maxT: number) => {
       if (now > e.jitAt) {
@@ -335,11 +349,7 @@ export function createEyeEngine(options: {
         }
         e.lx += (lx - e.lx) * Math.min(1, 0.35 * dt)
         e.ly += (ly - e.ly) * Math.min(1, 0.35 * dt)
-        if (e.line !== cur) {
-          e.line = cur
-          eye.setAttribute("data-line", String(cur))
-          stage?.setAttribute("data-line", String(cur))
-        }
+        e.line = cur
         tx = ((e.lx - 100) / 40) * 0.75
         ty = 0.5 + (e.ly - 59) * 0.004
         pupil = 0.62
@@ -599,84 +609,30 @@ export function createEyeEngine(options: {
     }
     e.p += (pupil - e.p) * Math.min(1, 0.12 * dt)
     e.shake *= Math.pow(0.88, dt)
-    const lidOut = Math.min(1, e.lid + (1 - e.lid) * b)
+    const lid01 = Math.min(1, e.lid + (1 - e.lid) * b)
 
-    // Output: CSS variables
-    const s = eye.style
-
-    s.setProperty("--look-x", (e.x * AX).toFixed(2))
-    s.setProperty("--look-y", (e.y * AY).toFixed(2))
-    s.setProperty("--lid", lidOut.toFixed(3))
-    s.setProperty("--pupil", e.p.toFixed(3))
-    s.setProperty("--brow-y", e.by.toFixed(2))
-    s.setProperty("--brow-r", e.br.toFixed(2))
-    s.setProperty("--kick", e.k.toFixed(4))
-    s.setProperty("--shake", R ? "0" : (e.shake * Math.sin(now / 22)).toFixed(2))
-    s.setProperty("--bub-s", e.bs.toFixed(3))
-    if (stage) {
-      const g = stage.style
-
-      g.setProperty("--lx", e.lx.toFixed(2))
-      g.setProperty("--ly", e.ly.toFixed(2))
-      g.setProperty("--px", e.px.toFixed(2))
-      g.setProperty("--py", e.py.toFixed(2))
-      g.setProperty("--pr", e.pr.toFixed(2))
-      e.w?.forEach((v, i) => g.setProperty(`--w${i}`, v.toFixed(3)))
-      e.c?.forEach((v, i) => g.setProperty(`--c${i}`, v.toFixed(3)))
-      g.setProperty("--zx", e.zx.toFixed(2))
-      g.setProperty("--zy", e.zy.toFixed(2))
-      g.setProperty("--mix", e.mix.toFixed(2))
-      g.setProperty("--miy", e.miy.toFixed(2))
-      g.setProperty("--mpx", e.mpx.toFixed(2))
-      g.setProperty("--mpy", e.mpy.toFixed(2))
-    }
-  }
-
-  function frame(now: number) {
-    raf = requestAnimationFrame(frame)
-    step(now)
-  }
-
-  const onMove = (event: PointerEvent) => {
-    mouse = { x: event.clientX, y: event.clientY }
-  }
-  const onLeave = () => {
-    mouse = null
-  }
-  const onVisibility = () => {
-    if (document.hidden) {
-      cancelAnimationFrame(raf)
-      raf = 0
-    } else if (running && !raf) {
-      last = 0
-      raf = requestAnimationFrame(frame)
+    return {
+      elapsed: T,
+      lookX: e.x * AX,
+      lookY: e.y * AY,
+      lid: lid01,
+      pupil: e.p,
+      browY: e.by,
+      browR: e.br,
+      kick: e.k,
+      shake: R ? 0 : e.shake * Math.sin(now / 22),
+      side: e.bs,
+      lens: { x: e.lx, y: e.ly, line: e.line },
+      pen: { x: e.px, y: e.py, r: e.pr, left: e.w },
+      checks: e.c,
+      puzzle: { x: e.zx, y: e.zy },
+      mini: { x: e.mix, y: e.miy, lookX: e.mpx, lookY: e.mpy },
     }
   }
 
   return {
-    start() {
-      if (running) return
-      running = true
-      e.blinkAt = performance.now() + 1500
-      last = 0
-      window.addEventListener("pointermove", onMove, true)
-      document.documentElement.addEventListener("pointerleave", onLeave)
-      document.addEventListener("visibilitychange", onVisibility)
-      if (!document.hidden) raf = requestAnimationFrame(frame)
-    },
-    stop() {
-      running = false
-      cancelAnimationFrame(raf)
-      raf = 0
-      mouse = null
-      window.removeEventListener("pointermove", onMove, true)
-      document.documentElement.removeEventListener("pointerleave", onLeave)
-      document.removeEventListener("visibilitychange", onVisibility)
-    },
     step,
-    blinkTwice() {
-      const now = performance.now()
-
+    blinkTwice(now) {
       e.blinkStart = now
       e.blink2 = now + 200
     },

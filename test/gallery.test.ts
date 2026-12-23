@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import { GALLERY, modsOf } from "../src/gui/gallery"
-import { en, fr } from "../src/gui/i18n"
-import { STATES } from "../src/gui/machine"
+import { GALLERY, modsOf } from "../gui/gallery"
+import en from "../gui/locales/en.json"
+import fr from "../gui/locales/fr.json"
+import { STATES } from "../gui/machine"
 
 describe("GALLERY", () => {
   test("shows each of the 18 states once, then the 3 modifiers", () => {

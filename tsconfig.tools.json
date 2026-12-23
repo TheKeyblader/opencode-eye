@@ -1,0 +1,11 @@
+// The tests, the scripts and the preview: they run in Bun or a browser, and import the plugin's pure modules.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "resolveJsonModule": true,
+    "types": ["bun"]
+  },
+  "include": ["test", "scripts", "preview"]
+}

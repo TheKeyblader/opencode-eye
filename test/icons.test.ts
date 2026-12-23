@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { ICON_NAMES } from "../src/gui/icon-names"
-import { isIconName, serverOf, toolIcon } from "../src/gui/icons"
+import { ICON_NAMES } from "../gui/icon-names"
+import { isIconName, serverOf, toolIcon } from "../gui/icons"
 
 describe("toolIcon", () => {
   test("maps the tools seen in the capture", () => {

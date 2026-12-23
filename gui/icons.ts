@@ -1,4 +1,3 @@
-import type { IconName } from "@opencode/plugin/gui"
 import { ICON_NAMES } from "./icon-names"
 import { classifyTool, type ToolKind } from "./machine"
 
@@ -6,7 +5,7 @@ import { classifyTool, type ToolKind } from "./machine"
 export type McpIcons = Readonly<Record<string, string>>
 
 /** Known tools, by lowercase name. */
-const TOOLS: Readonly<Record<string, IconName>> = {
+const TOOLS: Readonly<Record<string, BuiltinIconName>> = {
   read: "file-document",
   grep: "magnifying-glass",
   glob: "file-tree",
@@ -38,7 +37,7 @@ const TOOLS: Readonly<Record<string, IconName>> = {
 }
 
 /** Unknown tools, by the kind the state machine gives them: the spec's magnifier, pencil, terminal, branch… */
-const KINDS: Readonly<Record<ToolKind, IconName>> = {
+const KINDS: Readonly<Record<ToolKind, BuiltinIconName>> = {
   read: "magnifying-glass",
   write: "pencil-line",
   shell: "terminal",
@@ -51,7 +50,7 @@ const KINDS: Readonly<Record<ToolKind, IconName>> = {
 const VALID: ReadonlySet<string> = new Set(ICON_NAMES)
 
 /** Whether the app has an icon of this name: for names that come from storage. */
-export const isIconName = (value: string): value is IconName => VALID.has(value)
+export const isIconName = (value: string): value is BuiltinIconName => VALID.has(value)
 
 /**
  * The MCP server a tool belongs to, among `servers`: the tool is the server itself, or is named `server.tool` or
@@ -75,7 +74,7 @@ export function serverOf(tool: string, servers: Iterable<string>): string | unde
  * The icon for a tool name. Built-in tools keep theirs. An MCP tool takes the icon chosen for its server, else the
  * MCP icon; any other unknown name falls back on its kind.
  */
-export function toolIcon(name: string, custom: McpIcons = {}): IconName {
+export function toolIcon(name: string, custom: McpIcons = {}): BuiltinIconName {
   const key = name.toLowerCase()
   const known = TOOLS[key]
 
